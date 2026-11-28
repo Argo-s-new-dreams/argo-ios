@@ -187,3 +187,7 @@ Argo/
 ## Licenza
 
 Da definire, allineata ad [argo-ai](https://github.com/Argo-s-new-dreams/argo-ai).
+
+## Lavori con la App Factory
+
+Questo repository può ricevere proposte di modifica dalla App Factory di Argo, sempre come pull request in bozza che Luca rivede prima di qualsiasi merge.
