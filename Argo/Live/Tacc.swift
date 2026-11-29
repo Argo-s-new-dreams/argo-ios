@@ -205,6 +205,51 @@ final class RegiaTacc {
         return migliore.0
     }
 
+    // MARK: Peppino in cloud (Realtime): il modello guida il dialogo e usa questi attrezzi
+
+    /// Le ultime registrazioni, numerate, per l'attrezzo «elenca_registrazioni».
+    func elencoPerCloud() -> String {
+        if elenco.isEmpty { caricaElenco() }
+        guard !elenco.isEmpty else { return "Nessuna registrazione sul telefono." }
+        return elenco.prefix(9).enumerated().map { i, r in
+            "\(i + 1). \(r.titolo) (\(Self.quando(r.creata, lingua: lingua)))"
+        }.joined(separator: "\n")
+    }
+
+    /// Sceglie per numero (1…9) o per parole del titolo. Ritorna la registrazione scelta.
+    func scegliPerCloud(_ richiesta: String) -> Registrazione? {
+        if elenco.isEmpty { caricaElenco() }
+        let testo = Self.normalizza(richiesta)
+        if let n = Int(testo), n >= 1, n <= elenco.count { scelta = elenco[n - 1]; return scelta }
+        let dette = Set(testo.split(separator: " ").map(String.init).filter { $0.count > 2 })
+        let punteggi = elenco.map { r in (r, Set(Self.normalizza(r.titolo).split(separator: " ").map(String.init)).intersection(dette).count) }
+        guard let migliore = punteggi.max(by: { $0.1 < $1.1 }), migliore.1 > 0 else { return nil }
+        scelta = migliore.0
+        return scelta
+    }
+
+    /// Le azioni proposte dal modello cloud (stesso formato e stessi controlli dell'estrazione locale).
+    func impostaProposte(json: String) -> Int {
+        proposte = Self.azioni(da: json)
+        passo = proposte.isEmpty ? .dialogo : .conferma
+        return proposte.count
+    }
+
+    /// Una frase della conversazione cloud, per salvare il dialogo come incontro.
+    func aggiungiTurnoCloud(daUtente: Bool, testo: String) {
+        let pulito = testo.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !pulito.isEmpty else { return }
+        turni.append((daUtente ? (Self.domanda(pulito) ? "domanda" : "io") : "tacc", pulito))
+    }
+
+    /// «metti_in_coda»: salva le azioni (e, se chiesto, la relazione allegata). Ritorna quante sono.
+    func salvaDaCloud(allegaRelazione: Bool) -> Int {
+        if allegaRelazione { self.allegaRelazione() }
+        let n = proposte.count
+        if n > 0 { salva() }
+        return n
+    }
+
     // MARK: Suggerimenti e domande sulla registrazione scelta
 
     func richiestaSuggerimenti() -> String {

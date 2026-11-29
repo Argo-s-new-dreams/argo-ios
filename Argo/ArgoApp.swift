@@ -26,6 +26,11 @@ struct ArgoApp: App {
             .preferredColorScheme(.dark)
             // «Apri con Argo» da AirDrop o File: anagrafe voci esportata da Argo desktop.
             .onOpenURL { url in
+                // Ritorno dalla finestra di accesso Microsoft (modalità cloud di Argo Live)
+                if url.scheme?.hasPrefix("msauth.") == true {
+                    _ = AccessoMicrosoft.gestisci(url)
+                    return
+                }
                 guard url.pathExtension.lowercased() == "argovoci" else { return }
                 do {
                     let anagrafe = try ArchivioAnagrafe.importa(da: url)

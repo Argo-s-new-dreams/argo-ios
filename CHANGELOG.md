@@ -3,7 +3,23 @@
 Tutte le modifiche rilevanti di Argo per iPhone.
 Versioni: `MARKETING_VERSION` (semver) + build `AAAAMMGG.HHMM` (ora di Roma).
 
-## [1.3.4] · build (al prossimo invio)
+## [1.4.0] · build (al prossimo invio)
+
+Peppino e Argo Live anche in cloud, voce a voce, per i telefoni lenti.
+
+### Aggiunto
+- **Argo Live in cloud (laboratorio)**: conversazione voce a voce con un modello **GPT Realtime** sulla risorsa Azure OpenAI **della tua azienda**, via WebRTC. Entri con il tuo account Microsoft: nessuna chiave nell'app e nessun server di Argo. Il modello capisce da solo quando hai finito e si zittisce se parli.
+- **Scelta automatica**: sui telefoni con meno di 7,5 GB di memoria (come l'iPhone 14) o senza Gemma, Argo Live usa il cloud se è configurato e sei entrato; altrimenti resta sul telefono. Si può forzare «Sempre in cloud» o «Mai».
+- **Peppino in cloud**: stesso dialogo (registrazione, suggerimenti, domande sull'incontro, «metti in coda», relazione allegata), guidato dal modello con gli attrezzi del telefono; le azioni finiscono nella stessa coda per Argo sul computer.
+- **Registrazioni al cloud**: interruttore a parte, spento di base. Spento, al cloud va solo quello che detti tu.
+- Voce del cloud a scelta (predefinita: cedar per Peppino, marin per Argo); CarPlay funziona anche in cloud.
+
+### Da provare
+- Parla con Argo › Cloud: endpoint, deployment, client ID e tenant, poi «Entra con l'account Microsoft»
+- Peppino in auto con l'iPhone 14: deve rispondere subito e lasciarti finire
+- Con «Registrazioni al cloud» acceso: scegli la visita e chiedi «cosa gli ho detto sui costi?»
+
+## [1.3.4] · build 20261129.1436
 
 Peppino suggerisce le azioni, ti ricorda cosa hai detto all'incontro e allega la relazione.
 

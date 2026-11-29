@@ -57,7 +57,7 @@ final class CarPlayLive: UIResponder, CPTemplateApplicationSceneDelegate {
             mostra("Argo Live non è disponibile in questa versione di Argo.")
             return
         }
-        guard ModelloLive.presente else {
+        guard ModelloLive.presente || ConfigurazioneCloud.attuale.completa else {
             mostra("Prima scarica il modello sul telefono: Parla con Argo › Scarica.")
             return
         }

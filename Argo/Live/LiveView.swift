@@ -80,6 +80,10 @@ final class SessioneLive {
     var errore: String?
     var ascoltato = ""
 
+    /// Conversazione in cloud (Realtime sulla risorsa Azure OpenAI dell'azienda), scelta in automatico.
+    private(set) var inCloud = false
+    private var cloud: RealtimeCloud?
+
     private let motore = MotoreLive()
     private var canale: CanaleAudioLive?
     private var analizzatore: SpeechAnalyzer?
@@ -183,6 +187,17 @@ final class SessioneLive {
     func inizia(lingua: String, gpu: Bool) async {
         errore = nil
         self.lingua = lingua
+        // Telefono lento o Gemma assente, cloud configurato e account già collegato: si parla con il cloud
+        if await SceltaCloud.usaCloud() {
+            do {
+                try await avviaCloud()
+                return
+            } catch {
+                await chiudi()
+                errore = "Cloud non disponibile (\(error.localizedDescription)): uso il telefono."
+                guard ModelloLive.presente else { return }
+            }
+        }
         do {
             if !motore.caricato || motore.gpu != gpu {
                 fase = .carico
@@ -200,6 +215,9 @@ final class SessioneLive {
     }
 
     func chiudi() async {
+        cloud?.chiudi()
+        cloud = nil
+        inCloud = false
         sorveglianza?.cancel()
         sorveglianza = nil
         interrompiRisposta()
@@ -221,6 +239,13 @@ final class SessioneLive {
     }
 
     func nuovaConversazione() async {
+        if inCloud {
+            let gpu = motore.gpu
+            await chiudi()
+            scambi = []
+            await inizia(lingua: lingua, gpu: gpu)
+            return
+        }
         let attiva = fase != .spenta
         interrompiRisposta()
         scambi = []
@@ -233,6 +258,7 @@ final class SessioneLive {
 
     /// Zittisce Argo senza chiudere la conversazione.
     func zitto() {
+        cloud?.zitto()
         interrompiRisposta()
         if fase == .parlo || fase == .penso { fase = .inAscolto }
     }
@@ -517,6 +543,85 @@ final class SessioneLive {
         }
     }
 
+    // MARK: Cloud (Realtime)
+
+    private func avviaCloud() async throws {
+        guard await CanaleAudioLive.autorizzato() else { throw ErroreLive.nonAutorizzato }
+        fase = .carico
+        let rt = RealtimeCloud()
+        cloud = rt
+        inCloud = true
+        let regia: RegiaTacc? = modoTacc ? RegiaTacc(lingua: lingua) : nil
+        self.regia = regia
+        rt.alCambioStato = { [weak self] stato in
+            guard let self, self.fase != .spenta else { return }
+            switch stato {
+            case .ascolto: self.fase = .inAscolto
+            case .sente: self.fase = .sentendo
+            case .pensa: self.fase = .penso
+            case .parla: self.fase = .parlo
+            }
+        }
+        rt.allaFraseUtente = { [weak self] testo in
+            guard let self else { return }
+            self.scambi.append(ScambioLive(domanda: testo, risposta: ""))
+            regia?.aggiungiTurnoCloud(daUtente: true, testo: testo)
+        }
+        rt.allaRisposta = { [weak self] testo in
+            guard let self, !testo.isEmpty else { return }
+            self.scambi.append(ScambioLive(domanda: "", risposta: testo))
+            regia?.aggiungiTurnoCloud(daUtente: false, testo: testo)
+        }
+        rt.alErrore = { [weak self] messaggio in self?.errore = messaggio }
+        rt.alChiudi = { [weak self] in Task { await self?.chiudi() } }
+        rt.alAttrezzo = { [weak self] nome, argomenti in
+            await self?.attrezzoCloud(nome, argomenti, regia: regia) ?? ""
+        }
+        let istruzioni = regia.map { PeppinoCloud.istruzioni(lingua: lingua, regia: $0) }
+            ?? MotoreLive.istruzioni(lingua) + PeppinoCloud.chiusura(lingua: lingua)
+        let voce = UserDefaults.standard.string(forKey: "cloudVoce").flatMap { $0.isEmpty ? nil : $0 } ?? (regia != nil ? "cedar" : "marin")
+        if regia != nil { rt.primaIstruzione = "Greet the user as Peppino and ask whether they want to talk about one of their recordings." }
+        try await rt.avvia(config: .attuale, istruzioni: istruzioni, voce: voce,
+                           attrezzi: regia != nil ? PeppinoCloud.attrezzi : [PeppinoCloud.attrezzoChiudi], lingua: lingua)
+    }
+
+    /// Gli attrezzi del modello cloud: dati dal telefono, coda delle azioni, chiusura.
+    private func attrezzoCloud(_ nome: String, _ a: [String: Any], regia: RegiaTacc?) async -> String {
+        let incontriInCloud = UserDefaults.standard.bool(forKey: "cloudIncontri")
+        switch nome {
+        case "chiudi_conversazione":
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(4))
+                await self?.chiudi()
+            }
+            return "ok"
+        case "elenca_registrazioni":
+            return regia?.elencoPerCloud() ?? "—"
+        case "scegli_registrazione":
+            let rif = (a["riferimento"] as? String) ?? (a["riferimento"] as? NSNumber)?.stringValue ?? ""
+            guard let r = regia?.scegliPerCloud(rif) else { return "Not found: ask again which recording." }
+            guard incontriInCloud else {
+                return "Chosen: \(r.titolo). Its content is NOT available in the cloud (the user did not enable «Registrazioni al cloud»): do not suggest actions from it, ask the user what to record."
+            }
+            return "Chosen: \(r.titolo).\n\(r.contesto)"
+        case "cerca_nella_registrazione":
+            guard incontriInCloud else { return "Not available: the user did not enable «Registrazioni al cloud»." }
+            let trovati = regia?.passaggi((a["domanda"] as? String) ?? "", massimo: 900) ?? ""
+            return trovati.isEmpty ? "Nothing found in the recording about this." : trovati
+        case "proponi_azioni":
+            guard let regia else { return "—" }
+            let dati = (try? JSONSerialization.data(withJSONObject: a["azioni"] ?? [])) ?? Data("[]".utf8)
+            let n = regia.impostaProposte(json: String(decoding: dati, as: UTF8.self))
+            return n == 0 ? "No valid action: ask the user to rephrase." : "\(n) actions ready: " + regia.proposte.map(\.riepilogo).joined(separator: "; ")
+        case "metti_in_coda":
+            guard let regia else { return "—" }
+            let n = regia.salvaDaCloud(allegaRelazione: (a["allega_relazione"] as? Bool) ?? false)
+            return n == 0 ? "Nothing to queue." : "\(n) actions queued, to be confirmed on the computer."
+        default:
+            return "Unknown tool."
+        }
+    }
+
     private func interrompiRisposta() {
         rispostaInCorso?.cancel()
         motore.interrompi()
@@ -533,6 +638,16 @@ struct LiveView: View {
     @AppStorage("liveGPU") private var gpu = true
     @AppStorage("liveTacc") private var tacc = false
     @AppStorage("liveVoce") private var voce = ""
+    @AppStorage("cloudEndpoint") private var cloudEndpoint = ""
+    @AppStorage("cloudDeployment") private var cloudDeployment = ""
+    @AppStorage("cloudTrascrizione") private var cloudTrascrizione = ""
+    @AppStorage("cloudClientId") private var cloudClientId = ""
+    @AppStorage("cloudTenantId") private var cloudTenantId = ""
+    @AppStorage("cloudModo") private var cloudModo = "automatico"
+    @AppStorage("cloudIncontri") private var cloudIncontri = false
+    @AppStorage("cloudVoce") private var cloudVoce = ""
+    @State private var accountCloud: String?
+    @State private var esitoCloud: String?
 
     static func genere(_ v: AVSpeechSynthesisVoice) -> String {
         switch v.gender {
@@ -569,11 +684,13 @@ struct LiveView: View {
 
             sezioneModello
 
-            if sessione.statoModello == .pronto {
+            if sessione.statoModello == .pronto || ConfigurazioneCloud.attuale.completa {
                 sezioneConversazione
                 sezioneMisure
                 sezioneImpostazioni
             }
+
+            sezioneCloud
 
             if let errore = sessione.errore {
                 Section {
@@ -777,6 +894,66 @@ struct LiveView: View {
         } footer: {
             Text(verbatim: "Lingua, voce e motore si cambiano a conversazione chiusa. GPU: più veloce, usa più memoria. CPU: più lenta, più leggera. Altre voci (anche maschili, come Luca): Impostazioni di iOS › Accessibilità › Contenuto letto › Voci.")
         }
+    }
+
+    /// Modalità cloud (laboratorio): GPT Realtime sulla risorsa Azure OpenAI dell'azienda, accesso con l'account Microsoft.
+    private var sezioneCloud: some View {
+        Section {
+            if sessione.inCloud {
+                Label { Text(verbatim: "Questa conversazione è in cloud") } icon: { Image(systemName: "cloud.fill") }
+                    .foregroundStyle(StileArgo.ok)
+            }
+            Picker(selection: $cloudModo) {
+                Text(verbatim: "Automatico (telefono lento o senza Gemma)").tag("automatico")
+                Text(verbatim: "Sempre in cloud").tag("sempre")
+                Text(verbatim: "Mai (solo sul telefono)").tag("mai")
+            } label: { Text(verbatim: "Quando usare il cloud") }
+            TextField(text: $cloudEndpoint, prompt: Text(verbatim: "https://nome.openai.azure.com")) { Text(verbatim: "Endpoint") }
+                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+            TextField(text: $cloudDeployment, prompt: Text(verbatim: "deployment Realtime")) { Text(verbatim: "Deployment") }
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextField(text: $cloudTrascrizione, prompt: Text(verbatim: "facoltativo, per il testo di quello che dici")) { Text(verbatim: "Trascrizione") }
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextField(text: $cloudClientId, prompt: Text(verbatim: "Application (client) ID")) { Text(verbatim: "Client ID") }
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextField(text: $cloudTenantId, prompt: Text(verbatim: "Directory (tenant) ID")) { Text(verbatim: "Tenant ID") }
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            Picker(selection: $cloudVoce) {
+                Text(verbatim: "Automatica (cedar per Peppino, marin per Argo)").tag("")
+                ForEach(["alloy", "ash", "ballad", "cedar", "coral", "echo", "marin", "sage", "shimmer", "verse"], id: \.self) { v in
+                    Text(verbatim: v).tag(v)
+                }
+            } label: { Text(verbatim: "Voce in cloud") }
+            Toggle(isOn: $cloudIncontri) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: "Registrazioni al cloud")
+                    Text(verbatim: "Peppino può mandare al modello il riassunto e i passaggi della registrazione scelta (parole anche di altre persone). Spento: solo quello che detti tu.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if let accountCloud {
+                LabeledContent { Text(verbatim: accountCloud) } label: { Text(verbatim: "Account") }
+                Button(role: .destructive) {
+                    AccessoMicrosoft.condiviso.esci()
+                    self.accountCloud = nil
+                } label: { Text(verbatim: "Esci dall'account Microsoft") }
+            } else {
+                Button {
+                    Task {
+                        do { accountCloud = try await AccessoMicrosoft.condiviso.entra(); esitoCloud = nil }
+                        catch { esitoCloud = error.localizedDescription }
+                    }
+                } label: { Text(verbatim: "Entra con l'account Microsoft") }
+                .disabled(!ConfigurazioneCloud.attuale.completa)
+            }
+            if let esitoCloud { Text(verbatim: esitoCloud).font(.caption).foregroundStyle(StileArgo.avviso) }
+        } header: {
+            Text(verbatim: "Cloud · Azure OpenAI della tua azienda")
+        } footer: {
+            Text(verbatim: "Laboratorio. Voce a voce con GPT Realtime sulla risorsa della tua azienda (nessun server di Argo): la voce, il testo della conversazione e, solo con l'interruttore, i contenuti delle registrazioni vanno lì. Questo telefono: \(SceltaCloud.telefonoLento ? "lento per Gemma, in automatico usa il cloud" : "abbastanza memoria per Gemma, in automatico resta sul telefono").")
+        }
+        .disabled(sessione.fase != .spenta)
+        .onAppear { accountCloud = AccessoMicrosoft.condiviso.account() }
     }
 
     private func riga(_ titolo: String, _ valore: String?) -> some View {
