@@ -3,6 +3,17 @@
 Tutte le modifiche rilevanti di Argo per iPhone.
 Versioni: `MARKETING_VERSION` (semver) + build `AAAAMMGG.HHMM` (ora di Roma).
 
+## [1.5.3] · build (al prossimo invio)
+
+Peppino si apre dalla scheda in cima all'elenco; in basso resta solo Registra.
+
+### Modificato
+- **Parla con Peppino** ora è una scheda in cima all'elenco degli incontri, con una riga che dice cosa fa (CRM, ERP, web e azioni in coda). Con Peppino spento la scheda diventa «Parla con Argo».
+- In basso resta soltanto **Registra**, grande e a tutta larghezza: non si può più toccare un pulsante al posto dell'altro.
+
+### Da provare
+- Apri Argo, tocca la scheda in cima e poi Registra in basso. Scorrendo l'elenco la scheda sale insieme agli incontri.
+
 ## [1.5.2] · build 20261129.2003
 
 Il pulsante per parlare con Peppino ha un nome e un posto suo.

@@ -27,17 +27,58 @@ struct ElencoSessioniView: View {
         mostraRegistra = true
     }
 
+    /// Scheda in cima all'elenco per aprire la conversazione a voce: Peppino se è acceso, altrimenti Argo Live.
+    private var schedaPeppino: some View {
+        Button {
+            mostraLive = true
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "waveform")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Color.accentColor))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tacc ? LocalizedStringKey("Parla con Peppino") : LocalizedStringKey("Parla con Argo"))
+                        .font(.headline)
+                    Text(tacc ? LocalizedStringKey("CRM, ERP, web e azioni in coda") : LocalizedStringKey("Conversazione a voce sul telefono"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Apre la conversazione a voce"))
+    }
+
     var body: some View {
         NavigationStack(path: $percorso) {
             Group {
                 if sessioni.isEmpty {
-                    ContentUnavailableView(
+                    VStack(spacing: 0) {
+                        if laboratorio {
+                            schedaPeppino
+                                .padding()
+                                .background(.quaternary, in: RoundedRectangle(cornerRadius: 16))
+                                .padding()
+                        }
+                        ContentUnavailableView(
                         "Nessun incontro",
                         systemImage: "waveform",
                         description: Text("Tocca «Registra» qui sotto: durante l'incontro puoi scattare foto a biglietti da visita e documenti. Trascrizione, voci e testo delle foto vengono elaborati sul tuo iPhone.")
-                    )
+                        )
+                    }
                 } else {
                     List {
+                        // Peppino (laboratorio: solo build di prova) in cima all'elenco, lontano da «Registra»
+                        if laboratorio {
+                            Section { schedaPeppino }
+                        }
                         if !soloSuIPhone.isEmpty {
                             Section { avvisoSoloSuIPhone }
                         }
@@ -96,32 +137,16 @@ struct ElencoSessioniView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                // Due gesti diversi, due forme diverse: «Registra» resta il pulsante grande in basso, dove cade il
-                // pollice; Peppino è una capsula più piccola, a destra e staccata sopra, così non si tocca per sbaglio.
-                VStack(alignment: .trailing, spacing: 20) {
-                    // Argo Live e Peppino (laboratorio): solo nelle build di prova (Xcode e TestFlight), mai nell'App Store
-                    if laboratorio {
-                        Button {
-                            mostraLive = true
-                        } label: {
-                            Label(tacc ? LocalizedStringKey("Parla con Peppino") : LocalizedStringKey("Parla con Argo"), systemImage: "waveform")
-                                .font(.body.weight(.semibold))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 4)
-                        }
-                        .buttonStyle(.glass)
-                        .accessibilityHint(Text("Apre la conversazione a voce"))
-                    }
-                    Button {
-                        mostraRegistra = true
-                    } label: {
-                        Label("Registra", systemImage: "record.circle")
-                            .font(.title3.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                    }
-                    .buttonStyle(.glassProminent)
+                // In basso solo «Registra», grande, dove cade il pollice; Peppino sta in cima all'elenco.
+                Button {
+                    mostraRegistra = true
+                } label: {
+                    Label("Registra", systemImage: "record.circle")
+                        .font(.title3.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
                 }
+                .buttonStyle(.glassProminent)
                 .padding(.horizontal)
                 .padding(.bottom, 8)
             }

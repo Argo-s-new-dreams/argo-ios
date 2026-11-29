@@ -714,6 +714,28 @@
         }
       }
     },
+    "CRM, ERP, web e azioni in coda": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CRM, ERP, Web und Aktionen in der Warteschlange"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CRM, ERP, web and queued actions"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CRM, ERP, web y acciones en cola"
+          }
+        }
+      }
+    },
     "Calcolo l'impronta della tua voce (la prima volta scarico il modello)…": {
       "localizations": {
         "de": {
@@ -1062,6 +1084,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sigue leyendo… %@ s"
+          }
+        }
+      }
+    },
+    "Conversazione a voce sul telefono": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachgespräch auf dem Telefon"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice conversation on the phone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversación por voz en el teléfono"
           }
         }
       }
