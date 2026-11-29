@@ -3,7 +3,7 @@
 Tutte le modifiche rilevanti di Argo per iPhone.
 Versioni: `MARKETING_VERSION` (semver) + build `AAAAMMGG.HHMM` (ora di Roma).
 
-## [1.5.2] · build (al prossimo invio)
+## [1.5.2] · build 20261129.2003
 
 Il pulsante per parlare con Peppino ha un nome e un posto suo.
 
