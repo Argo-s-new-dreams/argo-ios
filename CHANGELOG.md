@@ -3,7 +3,7 @@
 Tutte le modifiche rilevanti di Argo per iPhone.
 Versioni: `MARKETING_VERSION` (semver) + build `AAAAMMGG.HHMM` (ora di Roma).
 
-## [1.5.0] · build (al prossimo invio)
+## [1.5.0] · build 20261129.1713
 
 Peppino in cloud risponde sui clienti e mette in coda anche appuntamenti, mail e ordini.
 
