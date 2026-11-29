@@ -3,7 +3,14 @@
 Tutte le modifiche rilevanti di Argo per iPhone.
 Versioni: `MARKETING_VERSION` (semver) + build `AAAAMMGG.HHMM` (ora di Roma).
 
-## [1.4.0] · build (al prossimo invio)
+## [1.4.1] · build (al prossimo invio)
+
+L'indirizzo della risorsa Foundry va bene così com'è.
+
+### Corretto
+- **Cloud**: puoi incollare l'endpoint della risorsa Foundry nella forma `https://nome.services.ai.azure.com/`; Argo usa da solo la forma Azure OpenAI (`https://nome.openai.azure.com`) che serve al Realtime.
+
+## [1.4.0] · build 20261129.1516
 
 Peppino e Argo Live anche in cloud, voce a voce, per i telefoni lenti.
 

@@ -32,6 +32,8 @@ struct ConfigurazioneCloud {
         var e = endpoint
         while e.hasSuffix("/") { e.removeLast() }
         if let r = e.range(of: "/openai") { e = String(e[..<r.lowerBound]) }
+        // Risorsa Foundry: l'indirizzo «services.ai.azure.com» ha anche la forma Azure OpenAI, che usa il Realtime
+        if e.hasSuffix(".services.ai.azure.com") { e = e.replacingOccurrences(of: ".services.ai.azure.com", with: ".openai.azure.com") }
         return e
     }
 }
