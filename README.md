@@ -21,6 +21,8 @@ Il fratello tascabile di [Argo · Cassetta degli attrezzi AI](https://github.com
 | **Ponte con Argo desktop** | Canale cifrato in rete locale (QR + pinning): incontri al computer, anagrafe voci all'iPhone, in automatico ([protocollo](https://github.com/Argo-s-new-dreams/argo-ai/blob/main/docs/PONTE.md)) | rete locale |
 | **Condividi** | Relazione in Markdown verso Mail, Note, Teams… | — |
 | **Importa** | Qualsiasi file audio (Memo Vocali, File) | iPhone |
+| **Argo Live** *(TestFlight)* | Conversazione a voce con un modello locale (Gemma 4 E2B, LiteRT-LM), interruzione a voce, anche in **CarPlay**; si chiude con «Chiudi Argo» o il pulsante Chiudi. Voce sceglibile (*Parla con Argo › Voce*) | iPhone (iOS 26.4, 6 GB di memoria) |
+| **Peppino · Taccuino Plus** *(TestFlight)* | «Peppino, prendi nota!»: detti cosa mettere nel CRM, anche in auto. Chiede «Mi parli di una registrazione?», elenca le ultime tre, raccoglie i dati che mancano e mette le azioni **in coda** (`azioni.json`, formato [argo.azioni](docs/schemi/argo.azioni.schema.json)). Il telefono non scrive mai nel CRM: le azioni si confermano in Argo desktop (*Incontri › 📋 Azioni CRM*, [spiegazione](https://github.com/Argo-s-new-dreams/argo-ai/blob/main/docs/AZIONI-CRM.md)) | iPhone, conferma sul computer |
 
 **Privacy by design**, come Argo sul Mac:
 - informativa da confermare prima di ogni registrazione;
