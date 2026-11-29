@@ -393,6 +393,27 @@ final class SessioneLive {
                     self.dici(poi, domanda: domanda)
                 }
             }
+        case .suggerisci(let istruzioni):
+            dici(regia.frase(.guardo), domanda: domanda)
+            generazioneFinita = false
+            let precedente = rispostaInCorso
+            rispostaInCorso = Task { [weak self] in
+                await precedente?.value
+                guard let self else { return }
+                var frase: String
+                do {
+                    let risposta = try await self.motore.completa(regia.richiestaSuggerimenti(), istruzioni: istruzioni, massimo: 500)
+                    if Task.isCancelled { return }
+                    frase = regia.leggiSuggerimenti(risposta)
+                } catch {
+                    if Task.isCancelled { return }
+                    self.errore = error.localizedDescription
+                    frase = regia.leggiSuggerimenti("[]")
+                }
+                try? await self.motore.nuovaConversazione(lingua: self.lingua, istruzioni: regia.istruzioniConMemoria())
+                while self.canale?.parla == true { try? await Task.sleep(for: .milliseconds(150)) }
+                self.dici(frase)
+            }
         case .estrai:
             dici(regia.frase(.estraggo), domanda: domanda)
             generazioneFinita = false
@@ -401,7 +422,8 @@ final class SessioneLive {
                 await precedente?.value
                 guard let self else { return }
                 do {
-                    let risposta = try await self.motore.completa(regia.richiestaEstrazione(),
+                    // Solo azioni suggerite e accettate, niente dettato: non serve il modello
+                    let risposta = regia.dettatoVuoto ? "[]" : try await self.motore.completa(regia.richiestaEstrazione(),
                                                                   istruzioni: RegiaTacc.istruzioniEstrazione, massimo: 600)
                     if Task.isCancelled { return }
                     let riepilogo = regia.leggiEstrazione(risposta)

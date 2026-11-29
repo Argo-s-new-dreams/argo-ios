@@ -15,13 +15,14 @@ import SwiftData
 /// modello solo il riassunto o, se manca, l'ultimo pezzo di trascrizione.
 @MainActor
 final class RegiaTacc {
-    enum Passo: Equatable { case chiedeRegistrazione, sceltaRegistrazione, dialogo, conferma }
+    enum Passo: Equatable { case chiedeRegistrazione, sceltaRegistrazione, suggerimenti, dialogo, conferma, allega }
 
     struct Registrazione {
         let id: UUID
         let titolo: String
         let creata: Date
         let contesto: String
+        var trascrizione: String = ""
     }
 
     private(set) var passo: Passo = .chiedeRegistrazione
@@ -30,13 +31,19 @@ final class RegiaTacc {
     private var pagina = 0
     private(set) var turni: [(chi: String, testo: String)] = []
     private(set) var proposte: [AzioneCRM] = []
+    /// Azioni suggerite da Peppino in base alla registrazione: in attesa di sì, poi accettate.
+    private(set) var suggerite: [AzioneCRM] = []
+    private(set) var accettate: [AzioneCRM] = []
     private let inizio = Date()
     let lingua: String
 
     init(lingua: String) { self.lingua = lingua }
 
     /// Ci sono parole dell'utente non ancora messe in coda.
-    var dialogoAperto: Bool { turni.contains { $0.chi == "io" } && passo != .conferma }
+    var dialogoAperto: Bool { (turni.contains { $0.chi == "io" } || !accettate.isEmpty) && passo != .conferma && passo != .allega }
+
+    /// Niente di dettato da far leggere al modello: l'estrazione usa solo le azioni suggerite e accettate.
+    var dettatoVuoto: Bool { !turni.contains { $0.chi == "io" } }
 
     // MARK: Che cosa risponde Tacc
 
@@ -45,6 +52,7 @@ final class RegiaTacc {
         case modello(String)                // il testo dell'utente va al modello (dialogo)
         case nuovoDialogo(istruzioni: String, poi: String, domanda: String?)  // apre il dialogo; poi dice la frase o passa la domanda al modello
         case estrai                         // ricava le azioni con il modello
+        case suggerisci(istruzioni: String) // registrazione scelta: il modello propone azioni (poi leggiSuggerimenti)
         case salva(String)                  // salva in coda, poi dice la frase
     }
 
@@ -85,26 +93,64 @@ final class RegiaTacc {
             if Self.e(testo, in: Self.no) { return avviaDialogoLibero() }
             guard let scelta = sceglie(testo) else { return .di(frase(.nonHoCapitoQuale)) }
             self.scelta = scelta
+            passo = .suggerimenti
+            return .suggerisci(istruzioni: Self.istruzioniSuggerimenti)
+        case .suggerimenti:
             passo = .dialogo
-            return .nuovoDialogo(istruzioni: istruzioniDialogo(contesto: scelta),
-                                 poi: frase(.parliamoDi).replacingOccurrences(of: "%@", with: scelta.titolo), domanda: nil)
+            let tiene = Self.e(testo, in: Self.si)
+            if tiene { accettate += suggerite }
+            suggerite = []
+            if tiene || Self.e(testo, in: Self.no) {
+                return .nuovoDialogo(istruzioni: istruzioniConMemoria(), poi: frase(tiene ? .tenute : .cosaMettiamo), domanda: nil)
+            }
+            // Né sì né no: sta già dettando (i suggerimenti non li tengo)
+            aggiungi(detto)
+            return .nuovoDialogo(istruzioni: istruzioniConMemoria(escludiUltimo: true), poi: "", domanda: detto)
         case .dialogo:
             if Self.contiene(testo, Self.inCoda) || (SessioneLive.comandoChiusura(detto) && dialogoAperto) {
-                return turni.contains(where: { $0.chi == "io" }) ? .estrai : .di(frase(.nienteDaMettere))
+                return (!dettatoVuoto || !accettate.isEmpty) ? .estrai : .di(frase(.nienteDaMettere))
             }
-            turni.append(("io", detto))
+            aggiungi(detto)
             return .modello(detto)
         case .conferma:
             if Self.e(testo, in: Self.si) || Self.contiene(testo, Self.inCoda) {
-                let n = proposte.count
-                return .salva(n == 1 ? frase(.messaInCodaUna) : frase(.messeInCoda).replacingOccurrences(of: "%d", with: "\(n)"))
+                // Con una registrazione scelta, prima di salvare chiede se allegare la sua relazione
+                if scelta != nil {
+                    passo = .allega
+                    return .di(frase(.allegaRelazione))
+                }
+                return salvaInCoda()
             }
             passo = .dialogo
             proposte = []
             if Self.e(testo, in: Self.no) { return .di(frase(.cosaCambio)) }
-            turni.append(("io", detto))
+            aggiungi(detto)
             return .modello(detto)
+        case .allega:
+            if Self.e(testo, in: Self.si) { allegaRelazione() }
+            return salvaInCoda()
         }
+    }
+
+    private func salvaInCoda() -> Mossa {
+        let n = proposte.count
+        return .salva(n == 1 ? frase(.messaInCodaUna) : frase(.messeInCoda).replacingOccurrences(of: "%d", with: "\(n)"))
+    }
+
+    /// La relazione dell'incontro come nota sul record (la scrive il computer, che ha la relazione).
+    private func allegaRelazione() {
+        guard let r = scelta else { return }
+        let destinatario = proposte.first(where: { !$0.destinatario.isEmpty })?.destinatario
+            ?? (proposte.first?.campi ?? [:]).filter { Self.chiaviDestinatario.contains($0.key) }
+        proposte.append(AzioneCRM(tipo: "relazione.allega",
+                                  riepilogo: frase(.riepilogoRelazione).replacingOccurrences(of: "%@", with: r.titolo),
+                                  destinatario: destinatario,
+                                  campi: ["titolo": frase(.titoloRelazione).replacingOccurrences(of: "%@", with: r.titolo)]))
+    }
+
+    /// Una domanda sull'incontro («cosa gli ho detto sul costo?») resta nel dialogo ma non va all'estrazione.
+    private func aggiungi(_ detto: String) {
+        turni.append((Self.domanda(detto) ? "domanda" : "io", detto))
     }
 
     /// Il modello ha risposto nel dialogo.
@@ -121,7 +167,8 @@ final class RegiaTacc {
         richiesta.fetchLimit = 30
         let sessioni = (try? contesto.fetch(richiesta)) ?? []
         elenco = sessioni.filter { $0.riferimentoTacc == nil && $0.azioniCRM.isEmpty && $0.haTrascrizione }.map {
-            Registrazione(id: $0.id, titolo: $0.titolo, creata: $0.creata, contesto: Self.contesto(di: $0))
+            Registrazione(id: $0.id, titolo: $0.titolo, creata: $0.creata, contesto: Self.contesto(di: $0),
+                          trascrizione: $0.segmenti.isEmpty ? $0.trascrizione : $0.segmenti.map(\.testo).joined(separator: " "))
         }
     }
 
@@ -158,6 +205,52 @@ final class RegiaTacc {
         return migliore.0
     }
 
+    // MARK: Suggerimenti e domande sulla registrazione scelta
+
+    func richiestaSuggerimenti() -> String {
+        var testo = "OGGI: \(Self.dataISO.string(from: .now))\n"
+        guard let r = scelta else { return testo }
+        testo += "INCONTRO: \(r.titolo)\n\(String(r.contesto.prefix(900)))\n"
+        if !r.trascrizione.isEmpty { testo += "TRASCRIZIONE (ultima parte):\n\(String(r.trascrizione.suffix(900)))" }
+        return testo
+    }
+
+    /// Legge le azioni suggerite dal modello. Ritorna la frase da dire (suggerimenti o «cosa mettiamo?»).
+    func leggiSuggerimenti(_ risposta: String) -> String {
+        let titolo = scelta?.titolo ?? ""
+        suggerite = Array(Self.azioni(da: risposta).prefix(4))
+        guard !suggerite.isEmpty else {
+            passo = .dialogo
+            return frase(.parliamoDi).replacingOccurrences(of: "%@", with: titolo)
+        }
+        passo = .suggerimenti
+        return frase(.suggerisco).replacingOccurrences(of: "%T", with: titolo)
+            .replacingOccurrences(of: "%@", with: suggerite.map(\.riepilogo).joined(separator: "; "))
+    }
+
+    /// Passaggi della trascrizione che c'entrano con quello che l'utente ha appena detto (per le domande «cosa gli
+    /// ho detto sui costi?»): frasi con più parole in comune, sinonimi semplici per costi e tempi.
+    func passaggi(_ detto: String, massimo: Int = 600) -> String {
+        guard let testo = scelta?.trascrizione, !testo.isEmpty else { return "" }
+        var chiavi = Self.radici(detto)
+        if !chiavi.isDisjoint(with: Self.radiciCosto) { chiavi.formUnion(Self.radiciCosto) }
+        if !chiavi.isDisjoint(with: Self.radiciTempi) { chiavi.formUnion(Self.radiciTempi) }
+        guard !chiavi.isEmpty else { return "" }
+        var frasi: [String] = []
+        testo.enumerateSubstrings(in: testo.startIndex..., options: .bySentences) { f, _, _, _ in
+            if let f = f?.trimmingCharacters(in: .whitespacesAndNewlines), !f.isEmpty { frasi.append(f) }
+        }
+        let punteggi = frasi.indices.map { ($0, Self.radici(frasi[$0]).intersection(chiavi).count) }
+            .filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }
+        var scelte: [Int] = []
+        var lunghezza = 0
+        for (i, _) in punteggi {
+            if lunghezza + frasi[i].count > massimo { break }
+            scelte.append(i); lunghezza += frasi[i].count
+        }
+        return scelte.sorted().map { frasi[$0] }.joined(separator: " … ")
+    }
+
     // MARK: Estrazione delle azioni
 
     /// Testo da dare al modello per ricavare le azioni: data di oggi, registrazione scelta, parole dell'utente.
@@ -172,7 +265,10 @@ final class RegiaTacc {
 
     /// Legge la risposta del modello (un array JSON) e prepara le azioni. Ritorna la frase di riepilogo da dire.
     func leggiEstrazione(_ risposta: String) -> String {
-        proposte = Self.azioni(da: risposta)
+        // Le azioni dettate vincono su quelle suggerite dello stesso tipo e della stessa persona o azienda
+        let dettate = Self.azioni(da: risposta)
+        let restano = accettate.filter { s in !dettate.contains { $0.tipo == s.tipo && Self.chi($0) == Self.chi(s) } }
+        proposte = restano + dettate
         guard !proposte.isEmpty else {
             passo = .dialogo
             return frase(.nessunaAzione)
@@ -187,7 +283,6 @@ final class RegiaTacc {
         guard let a = risposta.firstIndex(of: "["), let b = risposta.lastIndex(of: "]"), a < b,
               let dati = String(risposta[a...b]).data(using: .utf8),
               let grezze = try? JSONSerialization.jsonObject(with: dati) as? [[String: Any]] else { return [] }
-        let chiaviDestinatario = ["nome", "cognome", "azienda", "email", "opportunita"]
         let chiaviCampi = ["nome", "cognome", "azienda", "ruolo", "email", "telefono", "cellulare", "argomento",
                            "descrizione", "origine", "valore_stimato", "data_chiusura_stimata", "motivo", "titolo",
                            "testo", "tipo_attivita", "oggetto", "scadenza"]
@@ -225,7 +320,7 @@ final class RegiaTacc {
         var secondo = 0.0
         nuova.segmenti = turni.map { t in
             defer { secondo += 1 }
-            return Segmento(inizio: secondo, fine: secondo + 1, parlante: t.chi == "io" ? "P1" : "P2", testo: t.testo)
+            return Segmento(inizio: secondo, fine: secondo + 1, parlante: t.chi == "tacc" ? "P2" : "P1", testo: t.testo)
         }
         nuova.nomiParlanti = ["P1": frase(.io), "P2": "Peppino"]
         nuova.trascrizione = turni.map(\.testo).joined(separator: "\n")
@@ -236,6 +331,7 @@ final class RegiaTacc {
         try? contesto.save()
         turni = []
         proposte = []
+        accettate = []
         passo = .dialogo
     }
 
@@ -250,7 +346,8 @@ final class RegiaTacc {
         default: base = "Sei Peppino, l'assistente a voce di Argo Taccuino. L'utente spesso guida e ti dice cosa registrare nel CRM (Dynamics 365 Sales): lead nuovi o aggiornati, opportunità, note, telefonate da fare, trattative perse. L'utente detta in più frasi: rispondi con UNA frase brevissima (per esempio «Segnato.» o «Segnato, altro?»), non ripetere e non riassumere quello che ha detto, senza elenchi, senza markdown, senza emoji. Fai al massimo una domanda, solo se manca un dato essenziale (azienda, data del richiamo, importo) che non è stato detto prima nella conversazione. Non dire mai di aver salvato qualcosa: quando ha finito, l'utente dice «metti in coda»."
         }
         guard let contesto else { return base }
-        return base + "\n\n" + frase(.contestoIncontro).replacingOccurrences(of: "%@", with: contesto.titolo) + "\n" + contesto.contesto
+        return base + " " + frase(.regolaDomande) + "\n\n" + frase(.contestoIncontro).replacingOccurrences(of: "%@", with: contesto.titolo)
+            + "\n" + String(contesto.contesto.prefix(1000))
     }
 
     /// Istruzioni del dialogo con quello che è stato detto finora. Peppino riparte da qui a ogni frase dell'utente
@@ -258,13 +355,56 @@ final class RegiaTacc {
     /// e non richiede dati già detti. `escludiUltimo`: l'ultima frase dell'utente va come messaggio, non qui.
     func istruzioniConMemoria(escludiUltimo: Bool = false) -> String {
         var passati = turni
-        if escludiUltimo, passati.last?.chi == "io" { passati.removeLast() }
-        let base = istruzioniDialogo(contesto: scelta)
-        guard !passati.isEmpty else { return base }
-        let io = frase(.io)
-        var storia = passati.map { ($0.chi == "io" ? io : "Peppino") + ": " + $0.testo }.joined(separator: "\n")
-        if storia.count > 1400 { storia = "…" + String(storia.suffix(1400)) }
-        return base + "\n\n" + frase(.finora) + "\n" + storia
+        let ultimo = passati.last.flatMap { $0.chi == "tacc" ? nil : $0 }
+        if escludiUltimo, ultimo != nil { passati.removeLast() }
+        var testo = istruzioniDialogo(contesto: scelta)
+        if !accettate.isEmpty { testo += "\n\n" + frase(.giaAccettate) + " " + accettate.map(\.riepilogo).joined(separator: "; ") }
+        if !passati.isEmpty {
+            let io = frase(.io)
+            var storia = passati.map { ($0.chi == "tacc" ? "Peppino" : io) + ": " + $0.testo }.joined(separator: "\n")
+            if storia.count > 1000 { storia = "…" + String(storia.suffix(1000)) }
+            testo += "\n\n" + frase(.finora) + "\n" + storia
+        }
+        // Passaggi della registrazione che c'entrano con l'ultima frase (per rispondere alle domande sull'incontro)
+        if let ultimo {
+            let brani = passaggi(ultimo.testo)
+            if !brani.isEmpty { testo += "\n\n" + frase(.passaggi) + "\n«" + brani + "»" }
+        }
+        return testo
+    }
+
+    /// Suggerimenti dalla registrazione: stesse azioni dell'estrazione, ma dal contenuto dell'incontro.
+    static let istruzioniSuggerimenti = """
+    You read a summary and transcript of a sales meeting and suggest the follow-up CRM actions for Dynamics 365 Sales. Output ONLY a JSON array (at most 4 items), no other text.
+    Each item has "tipo" (one of: lead.crea, lead.aggiorna, contatto.aggiorna, opportunita.crea, opportunita.aggiorna, nota.crea, attivita.crea), "riepilogo" (one short sentence in the language of the meeting), "frase" (the words of the meeting it comes from) and only the useful keys among:
+    nome, cognome, azienda, ruolo, email, telefono, argomento, descrizione, valore_stimato (number, euro), data_chiusura_stimata (YYYY-MM-DD), titolo, testo, tipo_attivita ("telefonata" or "task"), oggetto, scadenza (YYYY-MM-DD).
+    Suggest only what the meeting clearly supports: a promised call back or deadline becomes attivita.crea with scadenza computed from OGGI; a discussed deal with an amount becomes opportunita.crea (for a range use the middle value). Never invent names, emails, numbers or dates. If nothing fits output [].
+    """
+
+    static let chiaviDestinatario = ["nome", "cognome", "azienda", "email", "opportunita"]
+    private static let paroleDomanda: Set<String> = ["cosa", "quanto", "quanti", "quando", "come", "chi", "quale", "ricordami",
+        "ricordo", "what", "how", "when", "who", "remind", "qué", "cuánto", "cuándo", "cómo", "recuerdo", "was", "wie", "wann", "wer", "erinnere"]
+
+    /// «Cosa gli ho detto sul costo?», «non mi ricordo quando…»: una domanda, non un dato da caricare.
+    static func domanda(_ detto: String) -> Bool {
+        if detto.trimmingCharacters(in: .whitespaces).hasSuffix("?") { return true }
+        let t = normalizza(detto)
+        let prima = String(t.split(separator: " ").first ?? "")
+        return paroleDomanda.contains(prima) || t.contains("non mi ricordo") || t.contains("ricordami") || t.contains("i don't remember")
+    }
+
+    static let radiciCosto: Set<String> = ["cost", "prez", "euro", "mila", "budg", "spes", "offe", "stim", "pric", "quan", "prec", "kost", "preis"]
+    static let radiciTempi: Set<String> = ["quan", "temp", "sett", "mesi", "mese", "gior", "entr", "dura", "when", "week", "mont", "time", "sema", "wann", "woch", "zeit"]
+    private static let vuote: Set<String> = ["cosa", "come", "sono", "abbi", "sull", "dell", "nell", "dett", "rico", "ques", "quel", "anch", "però", "perc"]
+
+    /// Radici di quattro lettere delle parole lunghe (confronto alla buona, senza dizionario).
+    static func radici(_ testo: String) -> Set<String> {
+        Set(normalizza(testo).split(separator: " ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "'")) }
+            .filter { $0.count >= 4 }.map { String($0.prefix(4)) }.filter { !vuote.contains($0) })
+    }
+
+    private static func chi(_ a: AzioneCRM) -> String {
+        normalizza(a.destinatario["azienda"] ?? a.campi["azienda"] ?? a.destinatario["cognome"] ?? a.campi["cognome"] ?? "")
     }
 
     /// Istruzioni dell'estrazione: sempre le stesse (in inglese, il modello le segue meglio), valori nella lingua del dialogo.
@@ -280,7 +420,8 @@ final class RegiaTacc {
     enum Frase {
         case benvenuto, benvenutoSenzaRegistrazioni, elenco, nonHoCapitoQuale, parliamoDi, cosaMettiamo, riepilogo
         case nessunaAzione, messeInCoda, messaInCodaUna, cosaCambio, nienteDaMettere, titoloSu, titoloLibero, io
-        case contestoIncontro, estraggo, finora
+        case contestoIncontro, estraggo, finora, suggerisco, tenute, allegaRelazione, riepilogoRelazione, titoloRelazione
+        case giaAccettate, passaggi, regolaDomande, guardo
     }
 
     func frase(_ f: Frase) -> String {
@@ -336,6 +477,33 @@ final class RegiaTacc {
             .titoloSu: ["Peppino · %@", "Peppino · %@", "Peppino · %@", "Peppino · %@"],
             .titoloLibero: ["Peppino · dettatura", "Peppino · dictation", "Peppino · dictado", "Peppino · Diktat"],
             .io: ["Io", "Me", "Yo", "Ich"],
+            .suggerisco: ["Dalla registrazione «%T» ti suggerisco: %@. Le teniamo? Poi dimmi cosa aggiungere.",
+                          "From the recording «%T» I suggest: %@. Shall we keep them? Then tell me what to add.",
+                          "De la grabación «%T» te sugiero: %@. ¿Las mantenemos? Luego dime qué añadir.",
+                          "Aus der Aufnahme «%T» schlage ich vor: %@. Behalten wir sie? Dann sag mir, was dazu kommt."],
+            .tenute: ["Tenute. Cosa aggiungiamo? Quando hai finito di' metti in coda.",
+                      "Kept. What shall we add? When you're done say queue it.",
+                      "Mantenidas. ¿Qué añadimos? Cuando termines di ponlo en cola.",
+                      "Behalten. Was kommt dazu? Wenn du fertig bist, sag in die Warteschlange."],
+            .allegaRelazione: ["Allego anche la relazione dell'incontro nel CRM? Dimmi sì o no.",
+                               "Shall I also attach the meeting report in the CRM? Say yes or no.",
+                               "¿Adjunto también el informe de la reunión en el CRM? Di sí o no.",
+                               "Soll ich auch den Gesprächsbericht im CRM anhängen? Sag ja oder nein."],
+            .riepilogoRelazione: ["Allegare la relazione di «%@»", "Attach the report of «%@»",
+                                  "Adjuntar el informe de «%@»", "Bericht von «%@» anhängen"],
+            .titoloRelazione: ["Relazione incontro · %@", "Meeting report · %@", "Informe de la reunión · %@", "Gesprächsbericht · %@"],
+            .giaAccettate: ["Azioni già messe da parte (suggerite e accettate):", "Actions already set aside (suggested and accepted):",
+                            "Acciones ya apartadas (sugeridas y aceptadas):", "Bereits vorgemerkte Aktionen (vorgeschlagen und angenommen):"],
+            .passaggi: ["Passaggi della registrazione che riguardano l'ultima frase dell'utente:",
+                        "Passages of the recording about the user's last sentence:",
+                        "Fragmentos de la grabación sobre la última frase del usuario:",
+                        "Stellen der Aufnahme zum letzten Satz des Nutzers:"],
+            .regolaDomande: ["Se l'utente chiede cosa è stato detto nell'incontro (costi, tempi, accordi), rispondi in una o due frasi usando solo i passaggi e il riassunto della registrazione; se non c'è, dillo.",
+                             "If the user asks what was said in the meeting (costs, timing, agreements), answer in one or two sentences using only the passages and the summary of the recording; if it is not there, say so.",
+                             "Si el usuario pregunta qué se dijo en la reunión (costes, plazos, acuerdos), responde en una o dos frases usando solo los fragmentos y el resumen de la grabación; si no está, dilo.",
+                             "Fragt der Nutzer, was im Termin gesagt wurde (Kosten, Zeiten, Absprachen), antworte in ein oder zwei Sätzen nur mit den Stellen und der Zusammenfassung der Aufnahme; steht es nicht drin, sag es."],
+            .guardo: ["Va bene. Un attimo, guardo la registrazione.", "Okay. One moment, I'm looking at the recording.",
+                      "Vale. Un momento, miro la grabación.", "Gut. Einen Moment, ich schaue mir die Aufnahme an."],
             .finora: ["Conversazione finora (non chiedere di nuovo dati già detti):",
                        "Conversation so far (do not ask again for details already given):",
                        "Conversación hasta ahora (no vuelvas a pedir datos ya dichos):",
