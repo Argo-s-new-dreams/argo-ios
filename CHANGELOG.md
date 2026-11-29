@@ -3,7 +3,7 @@
 Tutte le modifiche rilevanti di Argo per iPhone.
 Versioni: `MARKETING_VERSION` (semver) + build `AAAAMMGG.HHMM` (ora di Roma).
 
-## [1.5.3] · build (al prossimo invio)
+## [1.5.3] · build 20261129.2040
 
 Peppino si apre dalla scheda in cima all'elenco; in basso resta solo Registra.
 
