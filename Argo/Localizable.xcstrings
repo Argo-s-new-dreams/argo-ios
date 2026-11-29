@@ -444,6 +444,28 @@
         }
       }
     },
+    "Apre la conversazione a voce": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet das Sprachgespräch"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the voice conversation"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre la conversación por voz"
+          }
+        }
+      }
+    },
     "Argo": {
       "shouldTranslate": false
     },
@@ -2759,6 +2781,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Habla con Argo"
+          }
+        }
+      }
+    },
+    "Parla con Peppino": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Peppino sprechen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Talk to Peppino"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habla con Peppino"
           }
         }
       }

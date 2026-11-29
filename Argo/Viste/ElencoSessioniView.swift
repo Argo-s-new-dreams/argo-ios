@@ -11,6 +11,7 @@ struct ElencoSessioniView: View {
     @State private var mostraRegistra = false
     @State private var mostraImpostazioni = false
     @State private var mostraImporta = false
+    @AppStorage("liveTacc") private var tacc = false
     @State private var mostraLive = false
     @State private var laboratorio = false
     @State private var comandi = ComandiArgo.condivisi
@@ -95,28 +96,31 @@ struct ElencoSessioniView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                HStack(spacing: 12) {
+                // Due gesti diversi, due forme diverse: «Registra» resta il pulsante grande in basso, dove cade il
+                // pollice; Peppino è una capsula più piccola, a destra e staccata sopra, così non si tocca per sbaglio.
+                VStack(alignment: .trailing, spacing: 20) {
+                    // Argo Live e Peppino (laboratorio): solo nelle build di prova (Xcode e TestFlight), mai nell'App Store
+                    if laboratorio {
+                        Button {
+                            mostraLive = true
+                        } label: {
+                            Label(tacc ? LocalizedStringKey("Parla con Peppino") : LocalizedStringKey("Parla con Argo"), systemImage: "waveform")
+                                .font(.body.weight(.semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 4)
+                        }
+                        .buttonStyle(.glass)
+                        .accessibilityHint(Text("Apre la conversazione a voce"))
+                    }
                     Button {
                         mostraRegistra = true
                     } label: {
                         Label("Registra", systemImage: "record.circle")
                             .font(.title3.weight(.semibold))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, 10)
                     }
                     .buttonStyle(.glassProminent)
-                    // Argo Live (laboratorio): solo nelle build di prova (Xcode e TestFlight), mai nell'App Store
-                    if laboratorio {
-                        Button {
-                            mostraLive = true
-                        } label: {
-                            Label("Parla con Argo", systemImage: "waveform")
-                                .font(.title3.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                        }
-                        .buttonStyle(.glass)
-                    }
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 8)

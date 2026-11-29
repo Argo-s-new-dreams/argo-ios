@@ -3,6 +3,17 @@
 Tutte le modifiche rilevanti di Argo per iPhone.
 Versioni: `MARKETING_VERSION` (semver) + build `AAAAMMGG.HHMM` (ora di Roma).
 
+## [1.5.2] · build (al prossimo invio)
+
+Il pulsante per parlare con Peppino ha un nome e un posto suo.
+
+### Modificato
+- Nell'elenco degli incontri il pulsante si chiama **Parla con Peppino** quando Peppino è acceso (con Peppino spento resta «Parla con Argo»).
+- Non è più accanto a **Registra**: è una capsula più piccola, a destra e staccata sopra. **Registra** resta il pulsante grande in basso, dove cade il pollice, così non si preme uno al posto dell'altro.
+
+### Da provare
+- Con una mano sola: tocca **Registra** e poi **Parla con Peppino** e dimmi se le posizioni vanno bene.
+
 ## [1.5.1] · build 20261129.1748
 
 La scheda pubblica di un'azienda, come su Argo nel computer: Peppino la prepara e risponde alle domande.
