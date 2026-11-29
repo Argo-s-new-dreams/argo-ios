@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreMedia
 import Darwin
 import os
@@ -273,6 +274,9 @@ final class SessioneLive {
             self.fase = .inAscolto
         }
         try canale.avvia(formatoAnalisi: formato, continuazione: continuazione)
+        canale.voce = CanaleAudioLive.scegliVoce(lingua: lingua,
+                                                 identificativo: UserDefaults.standard.string(forKey: "liveVoce") ?? "",
+                                                 maschile: modoTacc)
         self.canale = canale
 
         sorveglianza = Task { [weak self] in
@@ -502,6 +506,23 @@ struct LiveView: View {
     @AppStorage("liveLingua") private var lingua = LiveView.linguaPredefinita
     @AppStorage("liveGPU") private var gpu = true
     @AppStorage("liveTacc") private var tacc = false
+    @AppStorage("liveVoce") private var voce = ""
+
+    static func genere(_ v: AVSpeechSynthesisVoice) -> String {
+        switch v.gender {
+        case .male: "maschile"
+        case .female: "femminile"
+        default: "neutra"
+        }
+    }
+
+    static func qualita(_ v: AVSpeechSynthesisVoice) -> String {
+        switch v.quality {
+        case .premium: "Premium"
+        case .enhanced: "Migliorata"
+        default: "Standard"
+        }
+    }
     @State private var confermaScarico = false
     @State private var confermaElimina = false
 
@@ -707,6 +728,14 @@ struct LiveView: View {
             }
             .disabled(sessione.fase != .spenta)
 
+            Picker(selection: $voce) {
+                Text(verbatim: tacc ? "Automatica (maschile per Peppino)" : "Automatica (quella di iOS)").tag("")
+                ForEach(CanaleAudioLive.voci(lingua: lingua), id: \.identifier) { v in
+                    Text(verbatim: "\(v.name) · \(Self.genere(v)) · \(Self.qualita(v))").tag(v.identifier)
+                }
+            } label: { Text(verbatim: "Voce") }
+            .disabled(sessione.fase != .spenta)
+
             Toggle(isOn: $gpu) { Text(verbatim: "Usa la GPU") }
                 .disabled(sessione.fase != .spenta)
                 .onChange(of: gpu) { _, _ in Task { await sessione.cambiaMotore() } }
@@ -720,7 +749,7 @@ struct LiveView: View {
         } header: {
             Text(verbatim: "Prova")
         } footer: {
-            Text(verbatim: "Lingua e motore si cambiano a conversazione chiusa. GPU: più veloce, usa più memoria. CPU: più lenta, più leggera.")
+            Text(verbatim: "Lingua, voce e motore si cambiano a conversazione chiusa. GPU: più veloce, usa più memoria. CPU: più lenta, più leggera. Altre voci (anche maschili, come Luca): Impostazioni di iOS › Accessibilità › Contenuto letto › Voci.")
         }
     }
 

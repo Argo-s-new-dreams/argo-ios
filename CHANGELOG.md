@@ -3,7 +3,18 @@
 Tutte le modifiche rilevanti di Argo per iPhone.
 Versioni: `MARKETING_VERSION` (semver) + build `AAAAMMGG.HHMM` (ora di Roma).
 
-## [1.3.0] · build (al prossimo invio)
+## [1.3.1] · build (al prossimo invio)
+
+Peppino ha una voce da uomo.
+
+### Aggiunto
+- Con **Peppino** acceso, Argo Live sceglie da solo la migliore **voce maschile** installata sul telefono, anche in CarPlay.
+- In *Parla con Argo* › Impostazioni c'è la scelta **Voce**: tutte le voci installate per la lingua, con genere e qualità. Altre voci si scaricano da Impostazioni di iOS › Accessibilità › Contenuto letto › Voci.
+
+### Da provare
+- Che in auto Peppino parli con voce maschile. Se senti ancora una voce femminile, sul telefono non c'è nessuna voce maschile italiana: scaricane una (per esempio Luca, qualità Migliorata) e riprova.
+
+## [1.3.0] · build 20261128.1849
 
 Taccuino Plus, prima prova: detta a **Peppino** cosa mettere nel CRM, anche in auto, e conferma sul computer.
 

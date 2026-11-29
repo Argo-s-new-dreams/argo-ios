@@ -19,6 +19,26 @@ final class CanaleAudioLive {
 
     var parla: Bool { coda.sync { inRiproduzione > 0 } }
 
+    /// Voce scelta per questa conversazione; nil = la voce predefinita di iOS per la lingua.
+    var voce: AVSpeechSynthesisVoice?
+
+    /// Voci installate per una lingua, le migliori prima (Premium, Migliorata, poi le altre).
+    static func voci(lingua: String) -> [AVSpeechSynthesisVoice] {
+        let prefisso = String(lingua.prefix(2))
+        return AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.hasPrefix(prefisso) }
+            .sorted { ($0.quality.rawValue, $0.name) > ($1.quality.rawValue, $1.name) }
+    }
+
+    /// Voce da usare: quella scelta nelle impostazioni (se è della lingua giusta), altrimenti, se serve una voce
+    /// maschile (Peppino), la migliore maschile installata; altrimenti nil (predefinita di iOS).
+    static func scegliVoce(lingua: String, identificativo: String, maschile: Bool) -> AVSpeechSynthesisVoice? {
+        let disponibili = voci(lingua: lingua)
+        if let scelta = disponibili.first(where: { $0.identifier == identificativo }) { return scelta }
+        if maschile { return disponibili.first { $0.gender == .male } }
+        return nil
+    }
+
     func avvia(formatoAnalisi: AVAudioFormat, continuazione: AsyncStream<AnalyzerInput>.Continuation) throws {
         let sessione = AVAudioSession.sharedInstance()
         try sessione.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothA2DP])
@@ -74,7 +94,8 @@ final class CanaleAudioLive {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !pulito.isEmpty else { return }
         let frase = AVSpeechUtterance(string: pulito)
-        frase.voice = AVSpeechSynthesisVoice(language: lingua)
+        frase.voice = (voce?.language.hasPrefix(String(lingua.prefix(2))) == true ? voce : nil)
+            ?? AVSpeechSynthesisVoice(language: lingua)
         sintetizzatore.write(frase) { [weak self] buffer in
             guard let self, let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0,
                   let convertito = self.converti(pcm) else { return }
