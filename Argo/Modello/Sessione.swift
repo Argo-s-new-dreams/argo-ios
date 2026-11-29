@@ -192,7 +192,10 @@ struct AzioneCRM: Codable, Hashable, Identifiable {
 
     static let tipi: Set<String> = ["lead.crea", "lead.aggiorna", "lead.squalifica", "contatto.aggiorna",
                                      "opportunita.crea", "opportunita.aggiorna", "opportunita.chiudi_persa",
-                                     "nota.crea", "attivita.crea"]
+                                     "nota.crea", "attivita.crea", "contatto.crea", "account.crea",
+                                     "appuntamento.crea", "email.bozza", "ordine.crea"]
+    /// Tipi che non vanno su un record esistente: chi li crea li descrive nei campi.
+    static let senzaDestinatario: Set<String> = ["lead.crea", "account.crea", "appuntamento.crea", "email.bozza"]
 }
 
 struct Contatto: Codable, Hashable, Identifiable {

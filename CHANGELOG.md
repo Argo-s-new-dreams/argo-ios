@@ -3,7 +3,20 @@
 Tutte le modifiche rilevanti di Argo per iPhone.
 Versioni: `MARKETING_VERSION` (semver) + build `AAAAMMGG.HHMM` (ora di Roma).
 
-## [1.4.1] · build (al prossimo invio)
+## [1.5.0] · build (al prossimo invio)
+
+Peppino in cloud risponde sui clienti e mette in coda anche appuntamenti, mail e ordini.
+
+### Aggiunto
+- **Domande sui clienti** (Peppino in cloud): «cosa abbiamo aperto con Bottero?», «quanto ci deve?», «quando è stata l'ultima fattura?». Peppino **legge** con il tuo account, senza scrivere niente: in **Dynamics 365** clienti, contatti, opportunità aperte e ultime attività; in **Business Central** saldo, scaduto, fatturato, ultime fatture (con quanto resta da pagare) e ordini.
+- **Ricerca sul web**: informazioni pubbliche su un'azienda con Ollama Web Search. Dal telefono esce solo la domanda; la chiave sta nel Portachiavi.
+- **Nuove azioni in coda**: appuntamenti in Outlook, bozze di mail, nuovi contatti e account, **ordini di vendita in Business Central**, oltre a note, promemoria, telefonate e opportunità. Le confermi ed esegui su Argo nel computer (dalla versione 20261129.1650).
+- Peppino non ha più bisogno di una registrazione: puoi chiedergli di un cliente o dettare direttamente.
+- Nuova sezione **Peppino · CRM, ERP e web**: indirizzo di Dynamics, ambiente e società di Business Central, chiave del web, e il pulsante **Collega e prova**.
+
+### Da provare
+- Compila la sezione **Peppino · CRM, ERP e web** e premi **Collega e prova**: la prima volta Microsoft chiede il consenso per Dynamics e per Business Central.
+- Chiedi a Peppino «che situazione ha Bottero in Business Central?», poi «fissami un appuntamento con Benzi giovedì alle 10» e «metti in coda».
 
 L'indirizzo della risorsa Foundry va bene così com'è.
 

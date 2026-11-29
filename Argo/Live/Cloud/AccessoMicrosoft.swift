@@ -120,6 +120,38 @@ final class AccessoMicrosoft {
         }
     }
 
+    /// Token per un'altra risorsa dell'azienda (Dynamics, Business Central) con lo stesso account, senza interazione.
+    func token(ambiti: [String], _ c: ConfigurazioneCloud = .attuale) async throws -> String {
+        guard c.completa else { throw ErroreCloud.nonConfigurato }
+        let app = try app(c)
+        guard let account = (try? app.allAccounts())?.first else { throw ErroreCloud.nonAutenticato }
+        let parametri = MSALSilentTokenParameters(scopes: ambiti, account: account)
+        return try await withCheckedThrowingContinuation { cont in
+            app.acquireTokenSilent(with: parametri) { risultato, errore in
+                if let risultato { cont.resume(returning: risultato.accessToken) }
+                else { cont.resume(throwing: errore ?? ErroreCloud.nonAutenticato) }
+            }
+        }
+    }
+
+    /// Consenso (finestra di Microsoft) ai permessi di un'altra risorsa: Dynamics o Business Central.
+    func consenti(ambiti: [String], _ c: ConfigurazioneCloud = .attuale) async throws {
+        guard c.completa else { throw ErroreCloud.nonConfigurato }
+        let app = try app(c)
+        guard let scena = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+              let radice = scena.keyWindow?.rootViewController else { throw ErroreCloud.nonAutenticato }
+        var presentante = radice
+        while let sopra = presentante.presentedViewController { presentante = sopra }
+        let parametri = MSALInteractiveTokenParameters(scopes: ambiti,
+                                                       webviewParameters: MSALWebviewParameters(authPresentationViewController: presentante))
+        if let account = (try? app.allAccounts())?.first { parametri.account = account }
+        let _: Void = try await withCheckedThrowingContinuation { cont in
+            app.acquireToken(with: parametri) { risultato, errore in
+                if risultato != nil { cont.resume() } else { cont.resume(throwing: errore ?? ErroreCloud.nonAutenticato) }
+            }
+        }
+    }
+
     func esci(_ c: ConfigurazioneCloud = .attuale) {
         guard let app = try? app(c) else { return }
         for account in (try? app.allAccounts()) ?? [] { try? app.remove(account) }

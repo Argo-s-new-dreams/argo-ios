@@ -330,7 +330,9 @@ final class RegiaTacc {
               let grezze = try? JSONSerialization.jsonObject(with: dati) as? [[String: Any]] else { return [] }
         let chiaviCampi = ["nome", "cognome", "azienda", "ruolo", "email", "telefono", "cellulare", "argomento",
                            "descrizione", "origine", "valore_stimato", "data_chiusura_stimata", "motivo", "titolo",
-                           "testo", "tipo_attivita", "oggetto", "scadenza"]
+                           "testo", "tipo_attivita", "oggetto", "scadenza", "ragione_sociale", "sito", "citta",
+                           "inizio", "durata_minuti", "luogo", "partecipanti", "note", "destinatari", "righe",
+                           "data_consegna", "riferimento_cliente"]
         return grezze.compactMap { g in
             func valore(_ k: String) -> String {
                 if let s = g[k] as? String { return s.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -346,8 +348,15 @@ final class RegiaTacc {
             for k in chiaviDestinatario where !valore(k).isEmpty { destinatario[k] = valore(k) }
             for k in chiaviCampi where !valore(k).isEmpty { campi[k] = valore(k) }
             // Chi crea un lead lo descrive nei campi; chi aggiorna o annota un record lo indica nel destinatario
-            if tipo == "lead.crea" { destinatario = [:] }
-            for k in ["scadenza", "data_chiusura_stimata"] where campi[k] != nil && dataISO.date(from: campi[k]!) == nil {
+            if AzioneCRM.senzaDestinatario.contains(tipo) { destinatario = [:] }
+            if tipo == "account.crea", campi["ragione_sociale"] == nil, let azienda = campi["azienda"] { campi["ragione_sociale"] = azienda }
+            if let i = campi["inizio"], orarioISO.date(from: String(i.replacingOccurrences(of: "T", with: " ").prefix(16))) == nil {
+                campi["inizio"] = nil  // ora non valida: si mette sul computer
+            } else if let i = campi["inizio"] {
+                campi["inizio"] = String(i.replacingOccurrences(of: "T", with: " ").prefix(16))
+            }
+            if tipo == "ordine.crea", (campi["righe"] ?? "").isEmpty { return nil }
+            for k in ["scadenza", "data_chiusura_stimata", "data_consegna"] where campi[k] != nil && dataISO.date(from: campi[k]!) == nil {
                 campi[k] = nil  // data non valida: meglio vuota, si mette sul computer
             }
             if let t = campi["tipo_attivita"], t != "telefonata", t != "task" { campi["tipo_attivita"] = "task" }
@@ -593,6 +602,13 @@ final class RegiaTacc {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    static let orarioISO: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
         return f
     }()
 

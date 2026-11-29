@@ -608,6 +608,16 @@ final class SessioneLive {
             guard incontriInCloud else { return "Not available: the user did not enable «Registrazioni al cloud»." }
             let trovati = regia?.passaggi((a["domanda"] as? String) ?? "", massimo: 900) ?? ""
             return trovati.isEmpty ? "Nothing found in the recording about this." : trovati
+        case "cerca_nel_crm":
+            return await DatiAziendali.cercaNelCRM((a["testo"] as? String) ?? "")
+        case "scheda_cliente_crm":
+            return await DatiAziendali.schedaCRM((a["azienda"] as? String) ?? "")
+        case "situazione_erp":
+            return await DatiAziendali.situazioneERP((a["cliente"] as? String) ?? "")
+        case "cerca_sul_web":
+            return await DatiAziendali.cercaSulWeb((a["domanda"] as? String) ?? "")
+        case "leggi_pagina_web":
+            return await DatiAziendali.leggiPagina((a["indirizzo"] as? String) ?? "")
         case "proponi_azioni":
             guard let regia else { return "—" }
             let dati = (try? JSONSerialization.data(withJSONObject: a["azioni"] ?? [])) ?? Data("[]".utf8)
@@ -648,6 +658,12 @@ struct LiveView: View {
     @AppStorage("cloudVoce") private var cloudVoce = ""
     @State private var accountCloud: String?
     @State private var esitoCloud: String?
+    @AppStorage("cloudDynamics") private var cloudDynamics = ""
+    @AppStorage("cloudBCAmbiente") private var cloudBCAmbiente = ""
+    @AppStorage("cloudBCSocieta") private var cloudBCSocieta = ""
+    @State private var chiaveWeb = ""
+    @State private var esitoDati: String?
+    @State private var provaInCorso = false
 
     static func genere(_ v: AVSpeechSynthesisVoice) -> String {
         switch v.gender {
@@ -691,6 +707,7 @@ struct LiveView: View {
             }
 
             sezioneCloud
+            sezioneDati
 
             if let errore = sessione.errore {
                 Section {
@@ -961,6 +978,69 @@ struct LiveView: View {
         }
         .disabled(sessione.fase != .spenta)
         .onAppear { accountCloud = AccessoMicrosoft.condiviso.account() }
+    }
+
+    /// Peppino in cloud legge (solo lettura) Dynamics, Business Central e il web; le scritture restano in coda.
+    private var sezioneDati: some View {
+        Section {
+            LabeledContent { TextField(text: $cloudDynamics, prompt: Text(verbatim: "https://nome.crm4.dynamics.com")) { Text(verbatim: "Dynamics") }.multilineTextAlignment(.trailing) } label: { Text(verbatim: "Dynamics 365") }
+                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+            LabeledContent { TextField(text: $cloudBCAmbiente, prompt: Text(verbatim: "production")) { Text(verbatim: "Ambiente BC") }.multilineTextAlignment(.trailing) } label: { Text(verbatim: "Business Central") }
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            LabeledContent { TextField(text: $cloudBCSocieta, prompt: Text(verbatim: "vuoto se è una sola")) { Text(verbatim: "Società") }.multilineTextAlignment(.trailing) } label: { Text(verbatim: "Società BC") }
+                .autocorrectionDisabled()
+            LabeledContent {
+                SecureField(text: $chiaveWeb, prompt: Text(verbatim: ChiaveWeb.leggi() == nil ? "chiave Ollama Web Search" : "salvata · scrivi per cambiarla")) { Text(verbatim: "Chiave web") }
+                    .multilineTextAlignment(.trailing)
+                    .onSubmit { ChiaveWeb.salva(chiaveWeb); chiaveWeb = ""; esitoDati = "Chiave del web salvata nel Portachiavi." }
+            } label: { Text(verbatim: "Ricerca web") }
+            Button {
+                Task { await collegaDati() }
+            } label: {
+                Label { Text(verbatim: provaInCorso ? "Collego…" : "Collega e prova") } icon: { Image(systemName: "link") }
+            }
+            .disabled(accountCloud == nil || provaInCorso)
+            if accountCloud == nil {
+                Text(verbatim: "Prima entra con l'account Microsoft nella sezione Cloud qui sopra.").font(.caption).foregroundStyle(.secondary)
+            }
+            if let esitoDati { Text(verbatim: esitoDati).font(.caption).foregroundStyle(.secondary) }
+        } header: {
+            Text(verbatim: "Peppino · CRM, ERP e web (in cloud)")
+        } footer: {
+            Text(verbatim: "Solo con Peppino in cloud. Peppino LEGGE con il tuo account: clienti, opportunità e attività in Dynamics; saldo, scaduto, fatturato, fatture e ordini in Business Central; informazioni pubbliche sul web (esce solo la domanda). Quello che legge va al modello della tua risorsa Azure. Non scrive niente: appuntamenti, note, contatti e ordini vanno in coda e li confermi su Argo nel computer. Nell'app Entra servono i permessi delegati Dynamics CRM · user_impersonation e Dynamics 365 Business Central · Financials.ReadWrite.All.")
+        }
+        .disabled(sessione.fase != .spenta)
+    }
+
+    /// Consenso ai permessi (una volta) e una lettura di prova per ogni servizio configurato.
+    private func collegaDati() async {
+        provaInCorso = true
+        defer { provaInCorso = false }
+        if !chiaveWeb.isEmpty { ChiaveWeb.salva(chiaveWeb); chiaveWeb = "" }
+        var esiti: [String] = []
+        do {
+            if DatiAziendali.dynamicsConfigurato {
+                if (try? await AccessoMicrosoft.condiviso.token(ambiti: DatiAziendali.ambitoDynamics)) == nil {
+                    try await AccessoMicrosoft.condiviso.consenti(ambiti: DatiAziendali.ambitoDynamics)
+                }
+                let r = await DatiAziendali.cercaNelCRM("a")
+                esiti.append(r.hasPrefix("DATA") ? "Dynamics: collegato." : "Dynamics: \(r)")
+            }
+            if DatiAziendali.bcConfigurato {
+                if (try? await AccessoMicrosoft.condiviso.token(ambiti: DatiAziendali.ambitoBC)) == nil {
+                    try await AccessoMicrosoft.condiviso.consenti(ambiti: DatiAziendali.ambitoBC)
+                }
+                let r = await DatiAziendali.situazioneERP("a")
+                esiti.append(r.hasPrefix("DATA") ? "Business Central: collegato." : "Business Central: \(r)")
+            }
+            if DatiAziendali.webConfigurato {
+                let r = await DatiAziendali.cercaSulWeb("Argo")
+                esiti.append(r.hasPrefix("DATA") ? "Web: la chiave funziona." : "Web: \(r)")
+            }
+        } catch {
+            esiti.append(error.localizedDescription)
+        }
+        esitoDati = esiti.isEmpty ? "Compila almeno un servizio." : esiti.joined(separator: "\n")
     }
 
     private func riga(_ titolo: String, _ valore: String?) -> some View {
