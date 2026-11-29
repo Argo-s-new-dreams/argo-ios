@@ -23,8 +23,16 @@ struct ConfigurazioneCloud {
             tenantId: (d.string(forKey: "cloudTenantId") ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    var completa: Bool {
-        URL(string: endpoint)?.scheme == "https" && !deployment.isEmpty && !clientId.isEmpty && !tenantId.isEmpty
+    var completa: Bool { mancanti.isEmpty }
+
+    /// Nomi dei campi obbligatori ancora vuoti o non validi, nell'ordine della schermata.
+    var mancanti: [String] {
+        var m: [String] = []
+        if URL(string: endpoint)?.scheme?.lowercased() != "https" { m.append("Endpoint (deve iniziare con https://)") }
+        if deployment.isEmpty { m.append("Deployment") }
+        if clientId.isEmpty { m.append("Client ID") }
+        if tenantId.isEmpty { m.append("Tenant ID") }
+        return m
     }
 
     /// https://<risorsa>.openai.azure.com (senza barra finale né percorso).

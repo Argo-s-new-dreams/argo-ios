@@ -943,8 +943,15 @@ struct LiveView: View {
                         do { accountCloud = try await AccessoMicrosoft.condiviso.entra(); esitoCloud = nil }
                         catch { esitoCloud = error.localizedDescription }
                     }
-                } label: { Text(verbatim: "Entra con l'account Microsoft") }
+                } label: {
+                    Label { Text(verbatim: "Entra con l'account Microsoft") } icon: { Image(systemName: "person.crop.circle.badge.checkmark") }
+                }
                 .disabled(!ConfigurazioneCloud.attuale.completa)
+                let mancanti = ConfigurazioneCloud.attuale.mancanti
+                if !mancanti.isEmpty {
+                    Text(verbatim: "Per entrare compila: " + mancanti.joined(separator: ", ") + ".")
+                        .font(.caption).foregroundStyle(StileArgo.avviso)
+                }
             }
             if let esitoCloud { Text(verbatim: esitoCloud).font(.caption).foregroundStyle(StileArgo.avviso) }
         } header: {

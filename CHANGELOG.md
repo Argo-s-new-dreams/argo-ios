@@ -10,6 +10,7 @@ L'indirizzo della risorsa Foundry va bene così com'è.
 ### Corretto
 - **Cloud**: ogni campo (Endpoint, Deployment, Trascrizione, Client ID, Tenant ID) ha il suo nome accanto, non solo il testo grigio di esempio.
 - **Cloud**: puoi incollare l'endpoint della risorsa Foundry nella forma `https://nome.services.ai.azure.com/`; Argo usa da solo la forma Azure OpenAI (`https://nome.openai.azure.com`) che serve al Realtime.
+- **Cloud**: il pulsante «Entra con l'account Microsoft» ha un'icona e, finché è grigio, sotto compare quale campo manca (per esempio «Endpoint (deve iniziare con https://)»).
 
 ## [1.4.0] · build 20261129.1516
 
