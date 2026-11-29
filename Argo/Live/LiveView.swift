@@ -908,15 +908,15 @@ struct LiveView: View {
                 Text(verbatim: "Sempre in cloud").tag("sempre")
                 Text(verbatim: "Mai (solo sul telefono)").tag("mai")
             } label: { Text(verbatim: "Quando usare il cloud") }
-            TextField(text: $cloudEndpoint, prompt: Text(verbatim: "https://nome.openai.azure.com")) { Text(verbatim: "Endpoint") }
+            LabeledContent { TextField(text: $cloudEndpoint, prompt: Text(verbatim: "https://nome.openai.azure.com")) { Text(verbatim: "Endpoint") }.multilineTextAlignment(.trailing) } label: { Text(verbatim: "Endpoint") }
                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-            TextField(text: $cloudDeployment, prompt: Text(verbatim: "deployment Realtime")) { Text(verbatim: "Deployment") }
+            LabeledContent { TextField(text: $cloudDeployment, prompt: Text(verbatim: "deployment Realtime")) { Text(verbatim: "Deployment") }.multilineTextAlignment(.trailing) } label: { Text(verbatim: "Deployment") }
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-            TextField(text: $cloudTrascrizione, prompt: Text(verbatim: "facoltativo, per il testo di quello che dici")) { Text(verbatim: "Trascrizione") }
+            LabeledContent { TextField(text: $cloudTrascrizione, prompt: Text(verbatim: "facoltativo, per il testo di quello che dici")) { Text(verbatim: "Trascrizione") }.multilineTextAlignment(.trailing) } label: { Text(verbatim: "Trascrizione") }
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-            TextField(text: $cloudClientId, prompt: Text(verbatim: "Application (client) ID")) { Text(verbatim: "Client ID") }
+            LabeledContent { TextField(text: $cloudClientId, prompt: Text(verbatim: "Application (client) ID")) { Text(verbatim: "Client ID") }.multilineTextAlignment(.trailing) } label: { Text(verbatim: "Client ID") }
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-            TextField(text: $cloudTenantId, prompt: Text(verbatim: "Directory (tenant) ID")) { Text(verbatim: "Tenant ID") }
+            LabeledContent { TextField(text: $cloudTenantId, prompt: Text(verbatim: "Directory (tenant) ID")) { Text(verbatim: "Tenant ID") }.multilineTextAlignment(.trailing) } label: { Text(verbatim: "Tenant ID") }
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             Picker(selection: $cloudVoce) {
                 Text(verbatim: "Automatica (cedar per Peppino, marin per Argo)").tag("")
