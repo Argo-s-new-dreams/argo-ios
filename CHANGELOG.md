@@ -3,6 +3,19 @@
 Tutte le modifiche rilevanti di Argo per iPhone.
 Versioni: `MARKETING_VERSION` (semver) + build `AAAAMMGG.HHMM` (ora di Roma).
 
+## [1.5.1] · build (al prossimo invio)
+
+La scheda pubblica di un'azienda, come su Argo nel computer: Peppino la prepara e risponde alle domande.
+
+### Aggiunto
+- **Scheda pubblica con Peppino** (in cloud): «preparami la scheda di Bottero». Il telefono fa le stesse ricerche di Client Intel Scout su Argo nel computer: sei ricerche mirate, prima il sito ufficiale, poi registri, testate e portali, fino a sette pagine. Il modello scrive il profilo in 10 sezioni usando solo quelle pagine, con le fonti e i dati mancanti dichiarati. Se ci sono aziende omonime, Peppino chiede quale.
+- **Peppino non legge la scheda**: ti dice che è pronta e risponde solo a quello che chiedi, in una o due frasi.
+- La scheda si salva con il dialogo e arriva sul computer col Ponte.
+- Nuovo campo **Modello per le schede** (deployment di testo della risorsa Azure, facoltativo). Se lo lasci vuoto, Peppino risponde direttamente dalle pagine trovate, senza scheda riassunta.
+
+### Da provare
+- In **Peppino · CRM, ERP e web** scrivi il deployment di testo, poi chiedi: «preparami la scheda di Bottero» e dopo «quanti dipendenti hanno?».
+
 ## [1.5.0] · build 20261129.1713
 
 Peppino in cloud risponde sui clienti e mette in coda anche appuntamenti, mail e ordini.

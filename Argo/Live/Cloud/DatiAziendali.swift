@@ -150,6 +150,22 @@ enum DatiAziendali {
 
     // MARK: Web (Ollama Web Search: esce solo la domanda)
 
+    /// Risultati grezzi di Ollama Web Search: [{title, url, content}].
+    static func risultatiWeb(_ domanda: String, massimo: Int = 5) async throws -> [[String: Any]] {
+        guard let chiave = ChiaveWeb.leggi(), !chiave.isEmpty else { throw ErroreCloud.nonConfigurato }
+        let json = try await chiama("https://ollama.com/api/web_search", token: chiave,
+                                    corpo: ["query": String(domanda.prefix(200)), "max_results": massimo])
+        return (json["results"] as? [[String: Any]]) ?? []
+    }
+
+    /// Testo di una pagina con Ollama Web Fetch.
+    static func pagina(_ indirizzo: String) async throws -> (titolo: String, testo: String) {
+        guard let chiave = ChiaveWeb.leggi(), !chiave.isEmpty else { throw ErroreCloud.nonConfigurato }
+        guard let u = URL(string: indirizzo), u.scheme == "https" || u.scheme == "http" else { throw ErroreCloud.risposta }
+        let json = try await chiama("https://ollama.com/api/web_fetch", token: chiave, corpo: ["url": u.absoluteString])
+        return (json["title"] as? String ?? "", json["content"] as? String ?? "")
+    }
+
     static func cercaSulWeb(_ domanda: String) async -> String {
         guard let chiave = ChiaveWeb.leggi(), !chiave.isEmpty else { return "Web search is not configured on this phone (Ollama Web Search key)." }
         do {

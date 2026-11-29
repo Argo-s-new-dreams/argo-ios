@@ -34,6 +34,8 @@ final class RegiaTacc {
     /// Azioni suggerite da Peppino in base alla registrazione: in attesa di sì, poi accettate.
     private(set) var suggerite: [AzioneCRM] = []
     private(set) var accettate: [AzioneCRM] = []
+    /// Schede pubbliche delle aziende preparate in questa conversazione (Client Intel Scout): si salvano con il dialogo.
+    private(set) var schede: [(azienda: String, testo: String)] = []
     private let inizio = Date()
     let lingua: String
 
@@ -246,8 +248,18 @@ final class RegiaTacc {
     func salvaDaCloud(allegaRelazione: Bool) -> Int {
         if allegaRelazione { self.allegaRelazione() }
         let n = proposte.count
-        if n > 0 { salva() }
+        if n > 0 || !schede.isEmpty { salva() }
         return n
+    }
+
+    func aggiungiScheda(azienda: String, testo: String) {
+        schede.removeAll { $0.azienda.caseInsensitiveCompare(azienda) == .orderedSame }
+        schede.append((azienda, testo))
+    }
+
+    /// Alla chiusura: le schede preparate e non ancora salvate non si perdono.
+    func salvaSeCiSonoSchede() {
+        if !schede.isEmpty { salva() }
     }
 
     // MARK: Suggerimenti e domande sulla registrazione scelta
@@ -379,6 +391,7 @@ final class RegiaTacc {
         nuova.nomiParlanti = ["P1": frase(.io), "P2": "Peppino"]
         nuova.trascrizione = turni.map(\.testo).joined(separator: "\n")
         nuova.azioniCRM = proposte
+        nuova.riassunto = schede.map(\.testo).joined(separator: "\n\n---\n\n")
         nuova.riferimentoTacc = scelta?.id
         nuova.stato = .trascritta
         contesto.insert(nuova)
@@ -386,6 +399,7 @@ final class RegiaTacc {
         turni = []
         proposte = []
         accettate = []
+        schede = []
         passo = .dialogo
     }
 

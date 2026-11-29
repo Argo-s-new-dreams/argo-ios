@@ -215,6 +215,7 @@ final class SessioneLive {
     }
 
     func chiudi() async {
+        regia?.salvaSeCiSonoSchede()
         cloud?.chiudi()
         cloud = nil
         inCloud = false
@@ -614,6 +615,20 @@ final class SessioneLive {
             return await DatiAziendali.schedaCRM((a["azienda"] as? String) ?? "")
         case "situazione_erp":
             return await DatiAziendali.situazioneERP((a["cliente"] as? String) ?? "")
+        case "scheda_pubblica":
+            let azienda = (a["azienda"] as? String) ?? ""
+            switch await SchedaPubblica.ricerca(azienda: azienda, extra: (a["elemento_distintivo"] as? String) ?? "") {
+            case .scheda(let nome, let markdown):
+                regia?.aggiungiScheda(azienda: nome, testo: markdown)
+                return DatiAziendali.dati("Client Intel Scout (public company profile, kept on the phone)", String(markdown.prefix(9_000)))
+                    + "\n\nDo NOT read this profile aloud. Say one short sentence that the profile of \(nome) is ready and ask what they want to know. "
+                    + "Then answer each question in one or two sentences from it only; [DATO NON DISPONIBILE] means you did not find it; "
+                    + "say the source site only if asked or if the data is marked [DATO POTENZIALMENTE SUPERATO]."
+            case .ambiguo(let candidati):
+                return "Several different companies match «\(azienda)»:\n\(candidati)\nAsk the user which one (city, website or VAT number), then call scheda_pubblica again with elemento_distintivo."
+            case .errore(let testo):
+                return testo
+            }
         case "cerca_sul_web":
             return await DatiAziendali.cercaSulWeb((a["domanda"] as? String) ?? "")
         case "leggi_pagina_web":
@@ -661,6 +676,7 @@ struct LiveView: View {
     @AppStorage("cloudDynamics") private var cloudDynamics = ""
     @AppStorage("cloudBCAmbiente") private var cloudBCAmbiente = ""
     @AppStorage("cloudBCSocieta") private var cloudBCSocieta = ""
+    @AppStorage("cloudTesto") private var cloudTesto = ""
     @State private var chiaveWeb = ""
     @State private var esitoDati: String?
     @State private var provaInCorso = false
@@ -989,6 +1005,8 @@ struct LiveView: View {
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             LabeledContent { TextField(text: $cloudBCSocieta, prompt: Text(verbatim: "vuoto se è una sola")) { Text(verbatim: "Società") }.multilineTextAlignment(.trailing) } label: { Text(verbatim: "Società BC") }
                 .autocorrectionDisabled()
+            LabeledContent { TextField(text: $cloudTesto, prompt: Text(verbatim: "deployment di testo (facoltativo)")) { Text(verbatim: "Testo") }.multilineTextAlignment(.trailing) } label: { Text(verbatim: "Modello per le schede") }
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
             LabeledContent {
                 SecureField(text: $chiaveWeb, prompt: Text(verbatim: ChiaveWeb.leggi() == nil ? "chiave Ollama Web Search" : "salvata · scrivi per cambiarla")) { Text(verbatim: "Chiave web") }
                     .multilineTextAlignment(.trailing)
@@ -1007,7 +1025,7 @@ struct LiveView: View {
         } header: {
             Text(verbatim: "Peppino · CRM, ERP e web (in cloud)")
         } footer: {
-            Text(verbatim: "Solo con Peppino in cloud. Peppino LEGGE con il tuo account: clienti, opportunità e attività in Dynamics; saldo, scaduto, fatturato, fatture e ordini in Business Central; informazioni pubbliche sul web (esce solo la domanda). Quello che legge va al modello della tua risorsa Azure. Non scrive niente: appuntamenti, note, contatti e ordini vanno in coda e li confermi su Argo nel computer. Nell'app Entra servono i permessi delegati Dynamics CRM · user_impersonation e Dynamics 365 Business Central · Financials.ReadWrite.All.")
+            Text(verbatim: "Solo con Peppino in cloud. Peppino LEGGE con il tuo account: clienti, opportunità e attività in Dynamics; saldo, scaduto, fatturato, fatture e ordini in Business Central; informazioni pubbliche sul web (esce solo la domanda) e, con il modello per le schede, la scheda pubblica completa di un'azienda con le regole di Client Intel Scout, come Argo sul computer. Quello che legge va al modello della tua risorsa Azure. Non scrive niente: appuntamenti, note, contatti e ordini vanno in coda e li confermi su Argo nel computer. Nell'app Entra servono i permessi delegati Dynamics CRM · user_impersonation e Dynamics 365 Business Central · Financials.ReadWrite.All.")
         }
         .disabled(sessione.fase != .spenta)
     }
