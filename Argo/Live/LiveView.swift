@@ -64,6 +64,8 @@ final class SessioneLive {
 
     /// Pausa che chiude il turno.
     static let pausaFineTurno: TimeInterval = 0.9
+    /// Con Peppino si detta in più frasi: la pausa che chiude il turno è più lunga, così non parla sopra.
+    static let pausaFineTurnoPeppino: TimeInterval = 1.8
     /// Parole che servono per interrompere Argo mentre parla.
     static let paroleInterruzione = 2
 
@@ -318,7 +320,7 @@ final class SessioneLive {
 
     private func controllaFineTurno() {
         guard fase == .sentendo, !testoTurno.isEmpty,
-              Date().timeIntervalSince(ultimoCambio) >= Self.pausaFineTurno else { return }
+              Date().timeIntervalSince(ultimoCambio) >= (regia != nil ? Self.pausaFineTurnoPeppino : Self.pausaFineTurno) else { return }
         let domanda = testoTurno
         taglio = fineAudioTurno
         testoFinale = ""
@@ -373,7 +375,7 @@ final class SessioneLive {
         case .di(let testo):
             dici(testo, domanda: domanda)
         case .modello(let testo):
-            rispondi(testo, massimo: 120) { regia.risposta($0) }
+            rispondi(testo, massimo: 80, istruzioni: regia.istruzioniConMemoria(escludiUltimo: true)) { regia.risposta($0) }
         case .nuovoDialogo(let istruzioni, let poi, let domandaModello):
             fase = .penso
             let precedente = rispostaInCorso
@@ -386,7 +388,7 @@ final class SessioneLive {
                     self.errore = error.localizedDescription
                 }
                 if let domandaModello {
-                    self.rispondi(domandaModello, massimo: 120) { regia.risposta($0) }
+                    self.rispondi(domandaModello, massimo: 80) { regia.risposta($0) }
                 } else {
                     self.dici(poi, domanda: domanda)
                 }
@@ -400,11 +402,11 @@ final class SessioneLive {
                 guard let self else { return }
                 do {
                     let risposta = try await self.motore.completa(regia.richiestaEstrazione(),
-                                                                  istruzioni: RegiaTacc.istruzioniEstrazione)
+                                                                  istruzioni: RegiaTacc.istruzioniEstrazione, massimo: 600)
                     if Task.isCancelled { return }
                     let riepilogo = regia.leggiEstrazione(risposta)
                     try? await self.motore.nuovaConversazione(lingua: self.lingua,
-                                                              istruzioni: regia.istruzioniDialogo(contesto: regia.scelta))
+                                                              istruzioni: regia.istruzioniConMemoria())
                     self.dici(riepilogo)
                 } catch {
                     if !Task.isCancelled { self.errore = error.localizedDescription }
@@ -443,7 +445,7 @@ final class SessioneLive {
         return frasiChiusura.contains(pulito)
     }
 
-    private func rispondi(_ domanda: String, massimo: Int = 300, alTermine: ((String) -> Void)? = nil) {
+    private func rispondi(_ domanda: String, massimo: Int = 300, istruzioni: String? = nil, alTermine: ((String) -> Void)? = nil) {
         scambi.append(ScambioLive(domanda: domanda, risposta: ""))
         let indice = scambi.count - 1
         misure.primaParola = nil
@@ -456,6 +458,8 @@ final class SessioneLive {
             guard let self else { return }
             var divisore = DivisoreFrasi()
             do {
+                // Peppino: conversazione nuova con la memoria del dialogo, così non sfora il contesto e non perde il filo
+                if let istruzioni { try await self.motore.nuovaConversazione(lingua: self.lingua, istruzioni: istruzioni) }
                 for try await pezzo in try await self.motore.rispondi(domanda, lingua: self.lingua, massimo: massimo) {
                     if Task.isCancelled { break }
                     if self.misure.primaParola == nil {
