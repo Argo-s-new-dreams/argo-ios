@@ -3,7 +3,17 @@
 Tutte le modifiche rilevanti di Argo per iPhone.
 Versioni: `MARKETING_VERSION` (semver) + build `AAAAMMGG.HHMM` (ora di Roma).
 
-## [1.3.1] · build (al prossimo invio)
+## [1.3.2] · build (al prossimo invio)
+
+In CarPlay i pulsanti Chiudi e Riprendi ci sono davvero.
+
+### Corretto
+- **CarPlay**: sotto l'indicatore vocale ora c'è il pulsante **Chiudi** mentre parli con Argo, e **Riprendi** quando la conversazione è chiusa. Nella 1.2.1 erano nella barra in alto e in auto non comparivano: una conversazione chiusa non si poteva riaprire senza uscire da Argo.
+
+### Da provare
+- In auto: apri Argo in CarPlay, tocca Chiudi, poi Riprendi; la conversazione riparte e il volume torna alla radio quando è chiusa.
+
+## [1.3.1] · build 20261129.0619
 
 Peppino ha una voce da uomo.
 
