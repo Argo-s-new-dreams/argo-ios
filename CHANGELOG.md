@@ -17,7 +17,7 @@ Peppino suggerisce le azioni, ti ricorda cosa hai detto all'incontro e allega la
 - Chiedi «cosa gli ho detto sui costi?»: deve rispondere tra venti e trentamila euro
 - «Metti in coda», «sì», poi «sì» alla relazione: sul Mac trovi anche «Allega la relazione dell'incontro»
 
-## [1.3.3] · build (al prossimo invio)
+## [1.3.3] · build 20261129.1425
 
 Peppino ti lascia finire e non perde il filo.
 
