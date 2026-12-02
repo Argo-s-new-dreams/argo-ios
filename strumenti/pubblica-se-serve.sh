@@ -35,6 +35,10 @@ if [ "${1:-}" != "--forza" ] && [ -n "$ULTIMO" ]; then
     echo "Niente di nuovo dall'ultimo invio ($(git log -1 --format=%s "$ULTIMO"))."
     exit 0
   fi
+  if [ "$CAMBIATI" = "CHANGELOG.md" ]; then
+    echo "Cambiato solo il CHANGELOG (per esempio il numero di build segnato dopo un invio): niente da pubblicare."
+    exit 0
+  fi
   if ! grep -qx "CHANGELOG.md" <<<"$CAMBIATI"; then
     echo "Ci sono modifiche ma nessuna voce nuova nel CHANGELOG: non pubblico."
     avvisa "In attesa" "Modifiche senza voce nel CHANGELOG"
@@ -43,7 +47,13 @@ if [ "${1:-}" != "--forza" ] && [ -n "$ULTIMO" ]; then
   echo "Novità dall'ultimo invio:"; echo "$CAMBIATI" | sed 's/^/  /'
 fi
 
-if strumenti/nuova-build.sh && "$PUBBLICA" \
+# Dopo l'invio le voci «build (al prossimo invio)» prendono il numero di build: il diario di Claudia pubblica
+# solo le voci con la build, e senza questo passo le saltava per sempre (02/12/2026)
+segna_build_nel_changelog() {
+  sed -i.bak "s/· build (al prossimo invio)/· build $(cat VERSIONE)/" CHANGELOG.md && rm -f CHANGELOG.md.bak
+}
+
+if strumenti/nuova-build.sh && "$PUBBLICA" && segna_build_nel_changelog \
    && git commit -qam "Build $(cat VERSIONE) inviata a $DOVE" && git push -q; then
   echo "✅ Build $(cat VERSIONE) inviata a $DOVE."
   avvisa "Inviata ai tester" "Build $(cat VERSIONE) su $DOVE"
