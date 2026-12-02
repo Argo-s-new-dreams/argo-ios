@@ -195,7 +195,7 @@ L'iPhone ritrova Argo sul computer anche su un'altra rete o in un altro posto, s
 - Collega l'iPhone a casa, poi porta Mac e iPhone su un'altra rete (ufficio o hotspot): con Argo aperto sul Mac, Impostazioni › Argo sul computer › **Sincronizza ora** deve riuscire senza inquadrare di nuovo il QR.
 - Gli abbinamenti fatti prima ritrovano il computer per nome; dopo la prima sincronizzazione riuscita imparano anche l'id.
 
-## [1.1] · build (al prossimo invio)
+## [1.1] · build 20261123.0841
 
 Argo parla quattro lingue: italiano, inglese, spagnolo e tedesco. Gli incontri lunghi non si interrompono più se esci dalla schermata, e in Impostazioni trovi licenze e riconoscimenti.
 
